@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { datasetProvider } from "@/lib/providers/dataset";
 import { BRANDS, getBaseUrl } from "@/lib/seo-constants";
+import { locales } from "@/lib/i18n";
+import { getTranslations } from "@/lib/i18n";
 
 interface PageProps {
-  params: Promise<{ brand: string }>;
+  params: Promise<{ locale: string; brand: string }>;
 }
 
 function normalizeBrand(param: string): string {
@@ -17,25 +19,33 @@ function brandSlugMatches(a: string, b: string): boolean {
 }
 
 export async function generateStaticParams() {
-  return BRANDS.map((brand) => ({ brand: encodeURIComponent(brand) }));
+  const pairs: { locale: string; brand: string }[] = [];
+  for (const loc of locales) {
+    for (const brand of BRANDS) {
+      pairs.push({ locale: loc, brand: encodeURIComponent(brand) });
+    }
+  }
+  return pairs;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { brand: brandParam } = await params;
+  const { locale, brand: brandParam } = await params;
   const slug = normalizeBrand(brandParam);
   const matched = BRANDS.find((b) => brandSlugMatches(b, slug));
   if (!matched) {
     return { title: "Brand not found" };
   }
   const base = getBaseUrl();
-  const url = `${base}/b/${encodeURIComponent(matched)}`;
+  const url = `${base}/${locale}/b/${encodeURIComponent(matched)}`;
   return {
-    title: `${matched} – Compare prices | PricePilot`,
-    description: `Compare ${matched} product prices across stores. Find the best deals on ${matched} fashion.`,
+    title: `${matched} – ModaFiyat`,
+    description:
+      locale === "tr"
+        ? `${matched} ürün fiyatlarını mağazalar arasında karşılaştırın.`
+        : `Compare ${matched} product prices across stores.`,
     alternates: { canonical: url },
     openGraph: {
-      title: `${matched} – Compare prices | PricePilot`,
-      description: `Compare ${matched} product prices across stores. Find the best deals.`,
+      title: `${matched} – ModaFiyat`,
       url,
       type: "website",
     },
@@ -43,7 +53,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function BrandPage({ params }: PageProps) {
-  const { brand: brandParam } = await params;
+  const { locale, brand: brandParam } = await params;
   const slug = normalizeBrand(brandParam);
   const matched = BRANDS.find((b) => brandSlugMatches(b, slug));
   if (!matched) {
@@ -55,50 +65,44 @@ export default async function BrandPage({ params }: PageProps) {
     sort: "cheapest",
   });
 
+  const t = getTranslations(locale as "tr" | "en");
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">{matched}</h1>
         <p className="mt-1 text-slate-600">
-          Compare prices across stores. {products.length} product{products.length !== 1 ? "s" : ""} found.
+          {products.length} {t.brand.productsFound}
         </p>
       </div>
 
       {products.length === 0 ? (
-        <p className="text-slate-500">No products for this brand yet.</p>
+        <p className="text-slate-500">{t.brand.noProducts}</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((p) => (
             <li key={p.id}>
               <article className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
-                <Link href={`/p/${p.slug}`} className="block aspect-square w-full bg-slate-100">
+                <Link href={`/${locale}/p/${p.slug}`} className="block aspect-square w-full bg-slate-100">
                   {p.image ? (
-                    <img
-                      src={p.image}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={p.image} alt="" className="h-full w-full object-cover" />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-slate-400">
-                      No image
-                    </div>
+                    <div className="flex h-full w-full items-center justify-center text-slate-400">—</div>
                   )}
                 </Link>
                 <div className="flex flex-1 flex-col p-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                    {p.category}
-                  </p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{p.category}</p>
                   <h2 className="mb-2 line-clamp-2 font-medium text-slate-900">
-                    <Link href={`/p/${p.slug}`} className="hover:text-primary-600">
+                    <Link href={`/${locale}/p/${p.slug}`} className="hover:text-primary-600">
                       {p.name}
                     </Link>
                   </h2>
                   <div className="mt-auto">
-                    <p className="font-semibold text-slate-900">
-                      {p.minPrice.toFixed(2)} ₺
-                    </p>
+                    <p className="font-semibold text-slate-900">{p.minPrice.toFixed(2)} ₺</p>
                     {p.cheapestOffer && (
-                      <p className="text-sm text-slate-500">from {p.cheapestOffer.store}</p>
+                      <p className="text-sm text-slate-500">
+                        {locale === "tr" ? "şuradan" : "from"} {p.cheapestOffer.store}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -108,11 +112,8 @@ export default async function BrandPage({ params }: PageProps) {
         </ul>
       )}
 
-      <Link
-        href="/"
-        className="inline-block text-sm font-medium text-primary-600 hover:underline"
-      >
-        ← Back to search
+      <Link href={`/${locale}`} className="inline-block text-sm font-medium text-primary-600 hover:underline">
+        {t.brand.backToSearch}
       </Link>
     </div>
   );

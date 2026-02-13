@@ -3,31 +3,42 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { datasetProvider } from "@/lib/providers/dataset";
 import { CATEGORIES, CATEGORY_LABELS, getBaseUrl } from "@/lib/seo-constants";
+import { locales } from "@/lib/i18n";
+import { getTranslations } from "@/lib/i18n";
 
 interface PageProps {
-  params: Promise<{ category: string }>;
+  params: Promise<{ locale: string; category: string }>;
 }
 
 export async function generateStaticParams() {
-  return CATEGORIES.map((category) => ({ category }));
+  const pairs: { locale: string; category: string }[] = [];
+  for (const loc of locales) {
+    for (const category of CATEGORIES) {
+      pairs.push({ locale: loc, category });
+    }
+  }
+  return pairs;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { category } = await params;
+  const { locale, category } = await params;
   const slug = category.toLowerCase();
   if (!CATEGORIES.includes(slug as (typeof CATEGORIES)[number])) {
     return { title: "Category not found" };
   }
-  const label = CATEGORY_LABELS[slug] ?? slug;
+  const t = getTranslations(locale as "tr" | "en");
+  const label = (t.categories as Record<string, string>)[slug] ?? CATEGORY_LABELS[slug] ?? slug;
   const base = getBaseUrl();
-  const url = `${base}/c/${slug}`;
+  const url = `${base}/${locale}/c/${slug}`;
   return {
-    title: `${label} – Compare prices | PricePilot`,
-    description: `Compare ${label.toLowerCase()} prices across stores. Find the best deals on fashion ${label.toLowerCase()} from top brands.`,
+    title: `${label} – ModaFiyat`,
+    description:
+      locale === "tr"
+        ? `Mağazalar arasında ${label.toLowerCase()} fiyatlarını karşılaştırın.`
+        : `Compare ${label.toLowerCase()} prices across stores.`,
     alternates: { canonical: url },
     openGraph: {
-      title: `${label} – Compare prices | PricePilot`,
-      description: `Compare ${label.toLowerCase()} prices across stores. Find the best deals.`,
+      title: `${label} – ModaFiyat`,
       url,
       type: "website",
     },
@@ -35,7 +46,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function CategoryPage({ params }: PageProps) {
-  const { category } = await params;
+  const { locale, category } = await params;
   const slug = category.toLowerCase();
   if (!CATEGORIES.includes(slug as (typeof CATEGORIES)[number])) {
     notFound();
@@ -46,52 +57,45 @@ export default async function CategoryPage({ params }: PageProps) {
     sort: "cheapest",
   });
 
-  const label = CATEGORY_LABELS[slug] ?? slug;
+  const t = getTranslations(locale as "tr" | "en");
+  const label = (t.categories as Record<string, string>)[slug] ?? slug;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">{label}</h1>
         <p className="mt-1 text-slate-600">
-          Compare prices across stores. {products.length} product{products.length !== 1 ? "s" : ""} found.
+          {products.length} {t.category.productsFound}
         </p>
       </div>
 
       {products.length === 0 ? (
-        <p className="text-slate-500">No products in this category yet.</p>
+        <p className="text-slate-500">{t.category.noProducts}</p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((p) => (
             <li key={p.id}>
               <article className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
-                <Link href={`/p/${p.slug}`} className="block aspect-square w-full bg-slate-100">
+                <Link href={`/${locale}/p/${p.slug}`} className="block aspect-square w-full bg-slate-100">
                   {p.image ? (
-                    <img
-                      src={p.image}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={p.image} alt="" className="h-full w-full object-cover" />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-slate-400">
-                      No image
-                    </div>
+                    <div className="flex h-full w-full items-center justify-center text-slate-400">—</div>
                   )}
                 </Link>
                 <div className="flex flex-1 flex-col p-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                    {p.brand}
-                  </p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{p.brand}</p>
                   <h2 className="mb-2 line-clamp-2 font-medium text-slate-900">
-                    <Link href={`/p/${p.slug}`} className="hover:text-primary-600">
+                    <Link href={`/${locale}/p/${p.slug}`} className="hover:text-primary-600">
                       {p.name}
                     </Link>
                   </h2>
                   <div className="mt-auto">
-                    <p className="font-semibold text-slate-900">
-                      {p.minPrice.toFixed(2)} ₺
-                    </p>
+                    <p className="font-semibold text-slate-900">{p.minPrice.toFixed(2)} ₺</p>
                     {p.cheapestOffer && (
-                      <p className="text-sm text-slate-500">from {p.cheapestOffer.store}</p>
+                      <p className="text-sm text-slate-500">
+                        {locale === "tr" ? "şuradan" : "from"} {p.cheapestOffer.store}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -101,11 +105,8 @@ export default async function CategoryPage({ params }: PageProps) {
         </ul>
       )}
 
-      <Link
-        href="/"
-        className="inline-block text-sm font-medium text-primary-600 hover:underline"
-      >
-        ← Back to search
+      <Link href={`/${locale}`} className="inline-block text-sm font-medium text-primary-600 hover:underline">
+        {t.category.backToSearch}
       </Link>
     </div>
   );

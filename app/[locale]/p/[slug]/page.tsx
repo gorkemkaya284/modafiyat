@@ -2,6 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useLocale } from "@/lib/locale-context";
+import { getTranslations } from "@/lib/i18n";
+
+const FAVORITES_KEY = "modafiyat_favorites";
 
 interface Offer {
   id: string;
@@ -34,6 +39,8 @@ interface ProductDetail {
 
 export default function ProductDetailPage() {
   const params = useParams();
+  const locale = useLocale();
+  const t = getTranslations(locale);
   const slug = typeof params.slug === "string" ? params.slug : "";
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +49,7 @@ export default function ProductDetailPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      const raw = localStorage.getItem("pricepilot_favorites");
+      const raw = localStorage.getItem(FAVORITES_KEY);
       setFavorites(raw ? JSON.parse(raw) : []);
     } catch {
       setFavorites([]);
@@ -74,17 +81,20 @@ export default function ProductDetailPage() {
       ? favorites.filter((s) => s !== product.slug)
       : [...favorites, product.slug];
     setFavorites(next);
-    localStorage.setItem("pricepilot_favorites", JSON.stringify(next));
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
   };
 
   if (error || (!product && slug)) {
     return (
       <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-amber-800">
-        <p className="font-medium">Product not found</p>
-        <p className="mt-1 text-sm">{error ?? "The product may have been removed."}</p>
-        <a href="/" className="mt-4 inline-block text-sm font-medium text-primary-600 hover:underline">
-          ← Back to search
-        </a>
+        <p className="font-medium">{t.product.productNotFound}</p>
+        <p className="mt-1 text-sm">{error ?? t.product.productRemoved}</p>
+        <Link
+          href={`/${locale}`}
+          className="mt-4 inline-block text-sm font-medium text-primary-600 hover:underline"
+        >
+          {t.product.backToSearch}
+        </Link>
       </div>
     );
   }
@@ -92,7 +102,7 @@ export default function ProductDetailPage() {
   if (!product) {
     return (
       <div className="py-12 text-center text-slate-500">
-        Loading...
+        {t.product.loading}
       </div>
     );
   }
@@ -115,7 +125,7 @@ export default function ProductDetailPage() {
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-slate-400">
-                No image
+                —
               </div>
             )}
           </div>
@@ -128,7 +138,7 @@ export default function ProductDetailPage() {
               type="button"
               onClick={toggleFavorite}
               className="rounded-full bg-slate-100 p-2 text-slate-600 hover:bg-slate-200 hover:text-rose-500"
-              aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+              aria-label={isFav ? t.home.removeFromFavorites : t.home.addToFavorites}
             >
               <svg
                 className="h-6 w-6"
@@ -150,15 +160,15 @@ export default function ProductDetailPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 font-semibold text-slate-900">
-          Offers by store
+          {t.product.offersByStore}
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[320px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80">
-                <th className="px-4 py-3 font-medium text-slate-700">Store</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Price</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Action</th>
+                <th className="px-4 py-3 font-medium text-slate-700">{t.product.store}</th>
+                <th className="px-4 py-3 font-medium text-slate-700">{t.product.price}</th>
+                <th className="px-4 py-3 font-medium text-slate-700">{t.product.action}</th>
               </tr>
             </thead>
             <tbody>
@@ -175,7 +185,7 @@ export default function ProductDetailPage() {
                       {offer.store}
                       {isBest && (
                         <span className="ml-2 rounded bg-emerald-600 px-1.5 py-0.5 text-xs font-medium text-white">
-                          Best deal
+                          {t.product.bestDeal}
                         </span>
                       )}
                     </td>
@@ -189,7 +199,7 @@ export default function ProductDetailPage() {
                         rel="noopener noreferrer"
                         className="inline-flex items-center rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700"
                       >
-                        Go to store
+                        {t.product.goToStore}
                       </a>
                     </td>
                   </tr>
@@ -202,12 +212,12 @@ export default function ProductDetailPage() {
 
       {product.similarProducts && product.similarProducts.length > 0 && (
         <section>
-          <h2 className="mb-4 text-lg font-semibold text-slate-900">Similar Products</h2>
+          <h2 className="mb-4 text-lg font-semibold text-slate-900">{t.product.similarProducts}</h2>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {product.similarProducts.map((sim) => (
               <li key={sim.id}>
-                <a
-                  href={`/p/${sim.slug}`}
+                <Link
+                  href={`/${locale}/p/${sim.slug}`}
                   className="block overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
                 >
                   <div className="aspect-square w-full bg-slate-100">
@@ -219,7 +229,7 @@ export default function ProductDetailPage() {
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-slate-400 text-sm">
-                        No image
+                        —
                       </div>
                     )}
                   </div>
@@ -228,19 +238,19 @@ export default function ProductDetailPage() {
                     <p className="line-clamp-2 text-sm font-medium text-slate-900">{sim.name}</p>
                     <p className="mt-1 font-semibold text-slate-900">{sim.minPrice.toFixed(2)} ₺</p>
                   </div>
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <a
-        href="/"
+      <Link
+        href={`/${locale}`}
         className="inline-block text-sm font-medium text-primary-600 hover:underline"
       >
-        ← Back to search
-      </a>
+        {t.product.backToSearch}
+      </Link>
     </div>
   );
 }

@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { useLocale } from "@/lib/locale-context";
+import { getTranslations } from "@/lib/i18n";
 
 interface OfferItem {
   id: string;
@@ -19,7 +22,8 @@ interface ProductResult {
   minPrice: number;
 }
 
-const ALERTS_KEY = "pricepilot_alerts";
+const ALERTS_KEY = "modafiyat_alerts";
+const FAVORITES_KEY = "modafiyat_favorites";
 
 function loadAlerts(): Record<string, boolean> {
   if (typeof window === "undefined") return {};
@@ -37,6 +41,8 @@ function saveAlerts(alerts: Record<string, boolean>) {
 }
 
 export default function FavoritesPage() {
+  const locale = useLocale();
+  const t = getTranslations(locale);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [products, setProducts] = useState<ProductResult[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,7 +53,7 @@ export default function FavoritesPage() {
   const loadFavorites = useCallback(() => {
     if (typeof window === "undefined") return;
     try {
-      const raw = localStorage.getItem("pricepilot_favorites");
+      const raw = localStorage.getItem(FAVORITES_KEY);
       setFavorites(raw ? JSON.parse(raw) : []);
     } catch {
       setFavorites([]);
@@ -97,7 +103,7 @@ export default function FavoritesPage() {
   const removeFavorite = (slug: string) => {
     const next = favorites.filter((s) => s !== slug);
     setFavorites(next);
-    localStorage.setItem("pricepilot_favorites", JSON.stringify(next));
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
     setProducts((prev) => prev.filter((p) => p.slug !== slug));
     setAlerts((prev) => {
       const nextAlerts = { ...prev };
@@ -131,16 +137,15 @@ export default function FavoritesPage() {
       const res = await fetch("/api/dev/simulate-price-update", { method: "POST" });
       if (!res.ok) throw new Error("Simulate failed");
       const next = await fetchProductsBySlugs(favorites);
-
       const bySlug = new Map(next.map((p) => [p.slug, p]));
       for (const { slug, name, minPrice: oldPrice } of previous) {
         const p = bySlug.get(slug);
         if (p && oldPrice > 0 && p.minPrice <= oldPrice * 0.9) {
-          addToast(`Price dropped for ${name}`);
+          addToast(`${t.favorites.priceDropped} ${name}`);
         }
       }
     } catch {
-      addToast("Simulation failed");
+      addToast(locale === "tr" ? "Simülasyon başarısız" : "Simulation failed");
     } finally {
       setSimulating(false);
     }
@@ -149,7 +154,7 @@ export default function FavoritesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold text-slate-900">Favorites</h1>
+        <h1 className="text-2xl font-bold text-slate-900">{t.favorites.title}</h1>
         {process.env.NODE_ENV === "development" && (
           <button
             type="button"
@@ -157,19 +162,19 @@ export default function FavoritesPage() {
             disabled={simulating || favorites.length === 0}
             className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
           >
-            {simulating ? "Simulating…" : "Simulate price update"}
+            {simulating ? t.favorites.simulating : t.favorites.simulatePriceUpdate}
           </button>
         )}
       </div>
 
-      {loading && <p className="text-slate-500">Loading...</p>}
+      {loading && <p className="text-slate-500">{t.favorites.loading}</p>}
 
       {!loading && favorites.length === 0 && (
-        <p className="text-slate-500">No favorites yet. Add products from the search or product pages.</p>
+        <p className="text-slate-500">{t.favorites.empty}</p>
       )}
 
       {!loading && favorites.length > 0 && products.length === 0 && (
-        <p className="text-slate-500">Could not load favorite products. They may have been removed.</p>
+        <p className="text-slate-500">{t.favorites.loadError}</p>
       )}
 
       {!loading && products.length > 0 && (
@@ -178,7 +183,7 @@ export default function FavoritesPage() {
             <li key={p.id}>
               <article className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div className="relative flex shrink-0">
-                  <a href={`/p/${p.slug}`} className="block aspect-square w-full bg-slate-100">
+                  <Link href={`/${locale}/p/${p.slug}`} className="block aspect-square w-full bg-slate-100">
                     {p.image ? (
                       <img
                         src={p.image}
@@ -187,15 +192,15 @@ export default function FavoritesPage() {
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-slate-400">
-                        No image
+                        —
                       </div>
                     )}
-                  </a>
+                  </Link>
                   <button
                     type="button"
                     onClick={() => removeFavorite(p.slug)}
                     className="absolute right-2 top-2 rounded-full bg-white/90 p-1.5 text-rose-500 shadow hover:bg-white"
-                    aria-label="Remove from favorites"
+                    aria-label={locale === "tr" ? "Favorilerden çıkar" : "Remove from favorites"}
                   >
                     <svg
                       className="h-5 w-5"
@@ -215,9 +220,9 @@ export default function FavoritesPage() {
                     <p className="text-xs font-medium text-slate-500">{p.brand}</p>
                   )}
                   <h2 className="mb-2 line-clamp-2 font-medium text-slate-900">
-                    <a href={`/p/${p.slug}`} className="hover:text-primary-600">
+                    <Link href={`/${locale}/p/${p.slug}`} className="hover:text-primary-600">
                       {p.name}
-                    </a>
+                    </Link>
                   </h2>
                   <div className="mt-auto space-y-2 text-sm text-slate-600">
                     <p>
@@ -225,7 +230,9 @@ export default function FavoritesPage() {
                         {p.minPrice.toFixed(2)} ₺
                       </span>
                       {p.cheapestOffer && (
-                        <span className="ml-1">from {p.cheapestOffer.store}</span>
+                        <span className="ml-1">
+                          {locale === "tr" ? "şuradan" : "from"} {p.cheapestOffer.store}
+                        </span>
                       )}
                     </p>
                     <label className="flex cursor-pointer items-center gap-2">
@@ -235,7 +242,7 @@ export default function FavoritesPage() {
                         onChange={() => toggleAlert(p.slug)}
                         className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
                       />
-                      <span>Alert me on price drop</span>
+                      <span>{t.favorites.alertToggle}</span>
                     </label>
                   </div>
                 </div>
@@ -245,17 +252,16 @@ export default function FavoritesPage() {
         </ul>
       )}
 
-      {/* Toast container */}
       <div
         className="fixed bottom-4 right-4 z-50 flex flex-col gap-2"
         aria-live="polite"
       >
-        {toasts.map((t) => (
+        {toasts.map((toast) => (
           <div
-            key={t.id}
+            key={toast.id}
             className="rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg"
           >
-            {t.text}
+            {toast.text}
           </div>
         ))}
       </div>

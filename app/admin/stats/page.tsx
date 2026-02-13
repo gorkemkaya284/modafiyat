@@ -71,10 +71,7 @@ export default function AdminStatsPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold text-slate-900">Admin – Click stats</h1>
-      <p className="text-sm text-slate-500">
-        MVP: no auth. Keep this page isolated in production.
-      </p>
+      <h1 className="text-2xl font-bold text-slate-900">Click statistics</h1>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -168,7 +165,7 @@ export default function AdminStatsPage() {
                 (stats.topProductsLast7Days ?? []).map((p) => (
                   <tr key={p.productId} className="border-b border-slate-100 last:border-0">
                     <td className="px-4 py-3 font-medium text-slate-900">
-                      <a href={`/p/${p.slug}`} className="hover:text-primary-600">
+                      <a href={`/tr/p/${p.slug}`} className="hover:text-primary-600">
                         {p.productName}
                       </a>
                     </td>
