@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  category  String
+  brand     String
+  gender    String
+  image     String?
+  color     String?
+  material  String?
+  style     String?
+  createdAt DateTime @default(now())
+  offers    Offer[]
+
+  @@index([slug])
+  @@index([category])
+  @@index([brand])
+  @@index([gender])
+}
+
+model Offer {
+  id              String   @id @default(cuid())
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  store           String
+  price           Float
+  outboundUrl     String
+  discountPercent Float?
+  deliveryTime    String?
+  createdAt       DateTime @default(now())
+  clicks          Click[]
+
+  @@index([productId])
+  @@index([store])
+  @@index([price])
+}
+
+model Click {
+  id        String   @id @default(cuid())
+  offerId   String
+  offer     Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([offerId])
+  @@index([createdAt])
+}
